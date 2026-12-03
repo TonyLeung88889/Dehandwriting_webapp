@@ -1,6 +1,6 @@
 # ExamClean AI — 試卷去手寫與語意重構網站 (Vision-to-Code Web App)
 
-專為香港中小學及 HKDSE 掃描試卷設計的全端網頁工具，結合 **DocLayout-YOLO 版面偵測**、**v0.4/v0.6 ResNet34-UNet 圖表清黑筆**、**Google Cloud Model Garden DeepSeek-V4.1-Flash（語意重構＋左右視覺校對 Critic）** 與 **WeasyPrint 向量 A4 PDF 渲染**。
+為掃描試卷設計的全端網頁工具，結合 **DocLayout-YOLO 版面偵測**、**v0.4/v0.6 ResNet34-UNet 圖表清黑筆**、**Google Cloud Model Garden DeepSeek-V4.1-Flash（語意重構＋左右視覺校對 Critic）** 與 **WeasyPrint 向量 A4 PDF 渲染**。
 
 ## 1. 在 Mac mini M4 本機啟動
 
