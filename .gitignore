@@ -1,0 +1,25 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Secrets and local env
+.env
+.env.*
+
+# macOS metadata
+.DS_Store
+
+# Runtime job outputs (using /* so we can re-include frontend/)
+jobs_data/*
+!jobs_data/frontend/
+
+# Model weights (remove this line only if you intentionally track weights via Git LFS)
+models/*.pt
+models/*.pth
+models/*.ckpt
+models/*.onnx

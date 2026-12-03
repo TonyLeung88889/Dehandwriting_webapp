@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamClean AI — 試卷去手寫與語意重構平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
+    .drop-active { border-color: #2563eb !important; background-color: #eff6ff !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="bg-slate-900 text-white shadow-sm">
+    <div class="max-w-7xl mx-auto px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-lg shadow">E</div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight tracking-tight">ExamClean AI</h1>
+          <p class="text-xs text-slate-400">試卷去手寫 · Vision-to-Code 向量重構平台</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="badge-device" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">偵測裝置中...</span>
+        <span id="badge-unet" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">UNet: --</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-5 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Sidebar: Upload & Controls -->
+    <section class="lg:col-span-4 space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="font-semibold text-base mb-3 flex items-center justify-between">
+          <span>1. 上傳掃描試卷</span>
+          <span class="text-xs font-normal text-slate-400">PDF / PNG / JPG</span>
+        </h2>
+
+        <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center cursor-pointer transition hover:border-blue-400 hover:bg-slate-50">
+          <input id="file-input" type="file" accept=".pdf,.png,.jpg,.jpeg" class="hidden" />
+          <div class="text-3xl mb-2">📄</div>
+          <p class="text-sm font-medium text-slate-700" id="file-label">點擊或拖放試卷 PDF / 圖片到此</p>
+          <p class="text-xs text-slate-400 mt-1">自動移除手寫、紅藍批改、印章與掃描浮水印</p>
+        </div>
+
+        <!-- Options -->
+        <div class="mt-5 space-y-3.5 text-sm">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">處理頁數（留空代表全部頁面）</label>
+            <input id="opt-pages" type="text" placeholder="例如：1-5 或 1,3,14" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">圖表解析度 (DPI)</label>
+              <select id="opt-dpi" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+                <option value="300" selected>300 DPI（高清晰）</option>
+                <option value="200">200 DPI（較快）</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">並行處理數</label>
+              <select id="opt-workers" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+                <option value="4" selected>4 執行緒</option>
+                <option value="2">2 執行緒</option>
+                <option value="6">6 執行緒</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">GCP Project ID (Model Garden DeepSeek)</label>
+            <input id="opt-project" type="text" value="dehandwriting-515403" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono" />
+          </div>
+
+          <div class="pt-1 space-y-2">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input id="opt-critic" type="checkbox" checked class="w-4 h-4 text-blue-600 rounded" />
+              <span class="text-slate-700 text-xs">啟用 Pass 2 左右視覺校對 Critic（自動攔截漏字與錯欄）</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input id="opt-unet" type="checkbox" checked class="w-4 h-4 text-blue-600 rounded" />
+              <span class="text-slate-700 text-xs">啟用 UNet 清除印刷圖表內的黑筆手寫／圓圈</span>
+            </label>
+          </div>
+        </div>
+
+        <button id="btn-start" disabled class="mt-5 w-full py-2.5 px-4 rounded-xl bg-blue-600 text-white font-semibold text-sm shadow-sm hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition">
+          開始去手寫並重構向量 PDF
+        </button>
+      </div>
+
+      <!-- Progress & Live Log -->
+      <div id="progress-card" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-sm font-semibold text-slate-800" id="stage-label">處理中...</span>
+          <span class="text-xs font-mono font-semibold text-blue-600" id="progress-pct">0%</span>
+        </div>
+        <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+          <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div id="log-box" class="mt-3 bg-slate-900 text-emerald-300 font-mono text-[11px] rounded-lg p-3 h-44 overflow-y-auto space-y-1 leading-relaxed"></div>
+      </div>
+    </section>
+
+    <!-- Right Workspace: Side-by-Side Preview / Live HTML Editor / Audit -->
+    <section class="lg:col-span-8 flex flex-col">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex-1 flex flex-col overflow-hidden min-h-[680px]">
+
+        <!-- Toolbar -->
+        <div class="border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+          <div class="flex items-center gap-1.5" role="tablist">
+            <button data-tab="compare" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">左右對照預覽</button>
+            <button data-tab="editor" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">線上微調 HTML</button>
+            <button data-tab="audit" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">視覺校對報告</button>
+          </div>
+          <div id="download-bar" class="flex items-center gap-2 hidden">
+            <a id="dl-html" href="#" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-medium hover:bg-slate-100">下載 HTML</a>
+            <a id="dl-pdf" href="#" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-sm">⬇ 下載向量 PDF</a>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="flex-1 flex flex-col items-center justify-center text-center p-10 text-slate-400">
+          <div class="text-5xl mb-3">✨</div>
+          <p class="text-base font-medium text-slate-600">上傳試卷後，這裡會顯示原卷與向量重構版左右對照</p>
+          <p class="text-xs mt-1 max-w-md">支援繁體中文、英文與中英雙語試卷，保留化學上下標、印刷圖表與實拍照片，並可在瀏覽器內直接微調 HTML 重新輸出 PDF。</p>
+        </div>
+
+        <!-- Tab 1: Side-by-Side Compare -->
+        <div id="tab-compare" class="hidden flex-1 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+          <div class="flex flex-col h-full">
+            <div class="px-3 py-1.5 bg-slate-100 text-[11px] font-semibold text-slate-600 border-b border-slate-200">原始掃描件</div>
+            <iframe id="iframe-orig" class="w-full flex-1 min-h-[600px] bg-slate-200"></iframe>
+          </div>
+          <div class="flex flex-col h-full">
+            <div class="px-3 py-1.5 bg-emerald-50 text-[11px] font-semibold text-emerald-800 border-b border-emerald-200">去手寫向量重構版 (A4 PDF)</div>
+            <iframe id="iframe-result" class="w-full flex-1 min-h-[600px] bg-slate-200"></iframe>
+          </div>
+        </div>
+
+        <!-- Tab 2: Live HTML Editor -->
+        <div id="tab-editor" class="hidden flex-1 flex flex-col p-4 gap-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-slate-500">若發現個別字句想微調，可直接修改下方 HTML 後點擊右側按鈕 1 秒重新渲染 PDF。</p>
+            <button id="btn-rerender" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">套用修改並重新生成 PDF</button>
+          </div>
+          <textarea id="html-editor" class="flex-1 w-full min-h-[540px] font-mono text-xs p-3 rounded-xl border border-slate-300 bg-slate-900 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <!-- Tab 3: Audit Report -->
+        <div id="tab-audit" class="hidden flex-1 p-5 overflow-y-auto">
+          <div id="audit-content" class="space-y-3 text-sm"></div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let selectedFile = null;
+    let currentJobId = null;
+    let pollTimer = null;
+
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("file-input");
+    const fileLabel = document.getElementById("file-label");
+    const btnStart = document.getElementById("btn-start");
+    const progressCard = document.getElementById("progress-card");
+    const progressBar = document.getElementById("progress-bar");
+    const progressPct = document.getElementById("progress-pct");
+    const stageLabel = document.getElementById("stage-label");
+    const logBox = document.getElementById("log-box");
+
+    // Load backend health info
+    fetch("/api/health").then(r => r.json()).then(d => {
+      document.getElementById("badge-device").textContent = "裝置: " + d.device;
+      document.getElementById("badge-unet").textContent = d.unet_checkpoint ? ("UNet: " + d.unet_checkpoint) : "UNet: 未掛載 (純彩筆清除)";
+      if (d.default_gcp_project) document.getElementById("opt-project").value = d.default_gcp_project;
+    }).catch(() => {});
+
+    // Drag & drop handling
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drop-active"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drop-active"));
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("drop-active");
+      if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => { if (fileInput.files.length) setFile(fileInput.files[0]); });
+
+    function setFile(f) {
+      selectedFile = f;
+      fileLabel.textContent = `${f.name} (${(f.size / 1024 / 1024).toFixed(2)} MB)`;
+      btnStart.disabled = false;
+    }
+
+    // Tabs
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.className = active
+          ? "tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white"
+          : "tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200";
+      });
+      ["compare", "editor", "audit"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+    }
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+      if (!currentJobId) return;
+      switchTab(btn.dataset.tab);
+    }));
+
+    // Start job
+    btnStart.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      btnStart.disabled = true;
+      progressCard.classList.remove("hidden");
+      logBox.innerHTML = "";
+      progressBar.style.width = "3%";
+      progressPct.textContent = "3%";
+      stageLabel.textContent = "正在上傳檔案...";
+
+      const fd = new FormData();
+      fd.append("file", selectedFile);
+      fd.append("pages", document.getElementById("opt-pages").value);
+      fd.append("dpi", document.getElementById("opt-dpi").value);
+      fd.append("workers", document.getElementById("opt-workers").value);
+      fd.append("gcp_project", document.getElementById("opt-project").value);
+      fd.append("use_critic", document.getElementById("opt-critic").checked);
+      fd.append("use_unet", document.getElementById("opt-unet").checked);
+
+      try {
+        const res = await fetch("/api/jobs", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "上傳失敗");
+        currentJobId = data.job_id;
+        pollJob();
+      } catch (err) {
+        alert("啟動失敗：" + err.message);
+        btnStart.disabled = false;
+      }
+    });
+
+    async function pollJob() {
+      if (!currentJobId) return;
+      try {
+        const res = await fetch(`/api/jobs/${currentJobId}`);
+        const job = await res.json();
+        progressBar.style.width = job.progress + "%";
+        progressPct.textContent = job.progress + "%";
+        stageLabel.textContent = `階段：${job.stage}`;
+        logBox.innerHTML = job.logs.map(l => `<div>${l.replace(/</g, "&lt;")}</div>`).join("");
+        logBox.scrollTop = logBox.scrollHeight;
+
+        if (job.status === "done") {
+          btnStart.disabled = false;
+          showResults(job);
+          return;
+        }
+        if (job.status === "error") {
+          btnStart.disabled = false;
+          stageLabel.textContent = "處理失敗";
+          return;
+        }
+        pollTimer = setTimeout(pollJob, 1500);
+      } catch {
+        pollTimer = setTimeout(pollJob, 2500);
+      }
+    }
+
+    async function showResults(job) {
+      document.getElementById("empty-state").classList.add("hidden");
+      document.getElementById("download-bar").classList.remove("hidden");
+      const ts = Date.now();
+      document.getElementById("iframe-orig").src = `${job.urls.original}?t=${ts}`;
+      document.getElementById("iframe-result").src = `${job.urls.result_pdf}?t=${ts}`;
+      document.getElementById("dl-pdf").href = `${job.urls.result_pdf}?download=true`;
+      document.getElementById("dl-html").href = `${job.urls.result_html}?download=true`;
+
+      // Load HTML into editor
+      const htmlText = await fetch(job.urls.result_html).then(r => r.text());
+      document.getElementById("html-editor").value = htmlText;
+
+      // Render audit report
+      const auditDiv = document.getElementById("audit-content");
+      const records = (job.summary && job.summary.audit) || [];
+      auditDiv.innerHTML = records.map(r => {
+        const badge = r.critic_passed === false
+          ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">Critic 自動修訂</span>`
+          : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-semibold">PASS</span>`;
+        const issues = (r.critic_issues || []).length
+          ? `<ul class="list-disc pl-5 mt-1.5 text-xs text-slate-600">${r.critic_issues.map(i => `<li>${String(i).replace(/</g, "&lt;")}</li>`).join("")}</ul>`
+          : `<p class="text-xs text-slate-400 mt-1">無異常</p>`;
+        return `<div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50"><div class="flex items-center justify-between"><span class="font-semibold text-sm">第 ${r.page} 頁 <span class="text-xs font-normal text-slate-500">（嵌入圖表：${(r.final_figure_ids || []).join(", ") || "無"}）</span></span>${badge}</div>${issues}</div>`;
+      }).join("");
+
+      switchTab("compare");
+    }
+
+    // Live HTML -> PDF re-render
+    document.getElementById("btn-rerender").addEventListener("click", async () => {
+      if (!currentJobId) return;
+      const btn = document.getElementById("btn-rerender");
+      btn.disabled = true;
+      btn.textContent = "重新渲染中...";
+      try {
+        const res = await fetch(`/api/jobs/${currentJobId}/rerender`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ html: document.getElementById("html-editor").value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "重新渲染失敗");
+        document.getElementById("iframe-result").src = `/api/jobs/${currentJobId}/result.pdf?t=${data.ts}`;
+        switchTab("compare");
+      } catch (err) {
+        alert("重新渲染失敗：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "套用修改並重新生成 PDF";
+      }
+    });
+  </script>
+</body>
+</html>

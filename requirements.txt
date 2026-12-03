@@ -1,0 +1,14 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+weasyprint>=62.0
+pymupdf>=1.24.0
+opencv-python-headless>=4.10.0
+pillow>=10.4.0
+numpy>=1.26.0
+openai>=1.55.0
+google-auth>=2.35.0
+huggingface-hub>=0.26.0
+doclayout-yolo>=0.0.2
+torch>=2.2.0
+segmentation-models-pytorch>=0.3.4

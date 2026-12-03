@@ -1,0 +1,23 @@
+services:
+  examclean:
+    build: .
+    container_name: examclean-ai
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - GCP_PROJECT_ID=dehandwriting-515403
+      - DEEPSEEK_MODEL=deepseek-ai/deepseek-v4.1-flash-1017-maas
+      - GOOGLE_APPLICATION_CREDENTIALS=/creds/adc.json
+      - UNET_CHECKPOINT=/app/models/best_seg_unet.pt
+    volumes:
+      # Mount your Mac's gcloud ADC credentials (run `gcloud auth application-default login` once on Mac)
+      - ${HOME}/.config/gcloud/application_default_credentials.json:/creds/adc.json:ro
+      # Put best_seg_unet.pt or best_seg_unet_v6.pt inside ./models/
+      - ./models:/app/models:ro
+      # Persist processed jobs & HuggingFace DocLayout-YOLO weights
+      - ./jobs_data:/app/jobs_data
+      - hf_cache:/root/.cache/huggingface
+
+volumes:
+  hf_cache:
