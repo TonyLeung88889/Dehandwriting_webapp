@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 
 browser_ctx = {}
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     pw = await async_playwright().start()
@@ -39,6 +40,14 @@ async def reconstruct_exam(file: UploadFile):
     tab = await browser_ctx["browser"].new_page()
     try:
         await tab.set_content(full_html, wait_until="load")
+        await tab.evaluate("""() => {
+        const MAX_H = 945;
+        document.querySelectorAll('.exam-page').forEach(sec => {
+            if (sec.scrollHeight > MAX_H) {
+            sec.style.zoom = Math.max(0.72, MAX_H / sec.scrollHeight).toFixed(3);
+            }
+        });
+        }""")
         await tab.pdf(path=out_path, format="A4", print_background=True, prefer_css_page_size=True)
     finally:
         await tab.close()

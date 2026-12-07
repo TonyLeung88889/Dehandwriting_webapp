@@ -10,7 +10,7 @@ services:
       - .env
     environment:
       - GCP_PROJECT_ID=dehandwriting-515403
-      - DEEPSEEK_MODEL=deepseek-ai/deepseek-v4.1-flash-1017-maas
+      - DEEPSEEK_MODEL=deepseek-flash
       - GOOGLE_APPLICATION_CREDENTIALS=/creds/adc.json
       - UNET_CHECKPOINT=/app/models/best_seg_unet.pt
     volumes:

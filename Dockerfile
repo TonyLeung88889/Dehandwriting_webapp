@@ -28,6 +28,10 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip && \
     pip install -r /app/requirements.txt && \
     playwright install chromium
+    
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-noto-cjk fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY backend /app/backend
 
