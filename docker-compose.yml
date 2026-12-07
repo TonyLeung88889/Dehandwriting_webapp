@@ -3,8 +3,11 @@ services:
     build: .
     container_name: examclean-ai
     restart: unless-stopped
+    shm_size: "1gb"
     ports:
       - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
     environment:
       - GCP_PROJECT_ID=dehandwriting-515403
       - DEEPSEEK_MODEL=deepseek-ai/deepseek-v4.1-flash-1017-maas
